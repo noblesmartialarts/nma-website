@@ -57,6 +57,9 @@ textarea{min-height:84px;resize:vertical}
 label.f{display:block;font-weight:600;font-size:.85rem;margin:14px 0 6px}
 .err{background:var(--red-soft);color:var(--red);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:12px}
 .ok{background:var(--green-soft);color:var(--green);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:12px}
+.bday-card{position:relative;overflow:hidden;text-align:center;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:linear-gradient(135deg,var(--amber-soft) 0%,var(--surf) 70%)}
+.bday-card h2{margin:6px 0 6px}
+.bday-confetti{font-size:2rem;letter-spacing:.3em}
 .buddy-card{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--bright) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--bright) 16%,var(--surf)) 0%,var(--surf) 62%)}
 .buddy-card::after{content:'🤝';position:absolute;right:-6px;top:-10px;font-size:4.6rem;opacity:.12;transform:rotate(-12deg);pointer-events:none}
 .buddy-meta{display:grid;gap:6px;margin:10px 0 12px;font-size:.9rem}
@@ -305,6 +308,7 @@ function render(){
   v.families.forEach(function(fam){
     var sc=fam.school||{};
     if(v.families.length>1)h+='<div class="hero" style="padding:20px 0 0"><h1 style="font-size:2rem">'+esc(fam.family.name)+' Family</h1></div>';
+    h+=bdayBanner(fam);
     h+=regBanner(fam);
     if(sc.announcement)h+='<div class="card" style="border-color:var(--bright)"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">📣 From Sensei Brandon</div><div style="margin-top:6px;white-space:pre-line">'+linkify(esc(sc.announcement))+'</div></div>';
     h+=shopBanner(fam);
@@ -524,6 +528,25 @@ function buddyCopy(btn){
   var done=function(){if(btn){var t=btn.textContent;btn.textContent='✓ Link copied';setTimeout(function(){btn.textContent=t;},1800);}};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(b.text+b.url).then(done,function(){prompt('Copy this link:',b.url);});
   else prompt('Copy this link:',b.url);
+}
+// ── Birthday week banner (only sent when Sensei turns it on in the CRM) ──
+function bdayBanner(fam){
+  var now=new Date();now.setHours(12,0,0,0);
+  var sun=new Date(now);sun.setDate(now.getDate()-now.getDay());
+  var sat=new Date(sun);sat.setDate(sun.getDate()+6);
+  var list=(fam.students||[]).filter(function(s){
+    if(!s.birthday||!s.birthday.date)return false;
+    var d=new Date(s.birthday.date+'T12:00:00');return d>=sun&&d<=sat;
+  });
+  if(!list.length)return '';
+  return list.map(function(s){
+    var d=new Date(s.birthday.date+'T12:00:00');
+    var today=d.toDateString()===now.toDateString();
+    var day=today?'today':(d<now?'on '+d.toLocaleDateString('en-US',{weekday:'long'}):'this '+d.toLocaleDateString('en-US',{weekday:'long'}));
+    return '<section class="card bday-card"><div class="bday-confetti" aria-hidden="true">🎉🎂🥋</div>'+
+      '<h2>Happy birthday week, '+esc(s.first)+'!</h2>'+
+      '<p>'+esc(s.first)+' turn'+(d<now&&!today?'ed ':'s ')+'<b>'+esc(String(s.birthday.turns))+'</b> '+esc(day)+'. Everyone at Noble’s Martial Arts is cheering you on!</p></section>';
+  }).join('');
 }
 function shopBanner(fam){
   var sh=fam.shop;if(!sh)return '';
