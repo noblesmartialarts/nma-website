@@ -57,6 +57,14 @@ textarea{min-height:84px;resize:vertical}
 label.f{display:block;font-weight:600;font-size:.85rem;margin:14px 0 6px}
 .err{background:var(--red-soft);color:var(--red);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:12px}
 .ok{background:var(--green-soft);color:var(--green);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:12px}
+.buddy-card{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--bright) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--bright) 16%,var(--surf)) 0%,var(--surf) 62%)}
+.buddy-card::after{content:'🤝';position:absolute;right:-6px;top:-10px;font-size:4.6rem;opacity:.12;transform:rotate(-12deg);pointer-events:none}
+.buddy-meta{display:grid;gap:6px;margin:10px 0 12px;font-size:.9rem}
+.buddy-meta div{display:flex;gap:8px;align-items:flex-start}
+.buddy-reward{display:inline-flex;gap:6px;align-items:center;background:var(--amber-soft);color:var(--amber);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.82rem}
+.buddy-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.buddy-actions .btn{padding:11px 10px;font-size:.88rem}
+.buddy-actions .wide{grid-column:1/-1}
 .note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:.9rem}
 .kid-top{display:flex;gap:12px;align-items:center}
 .avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1rem;flex:0 0 auto;border:3px solid var(--border2)}
@@ -300,6 +308,7 @@ function render(){
     h+=regBanner(fam);
     if(sc.announcement)h+='<div class="card" style="border-color:var(--bright)"><div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">📣 From Sensei Brandon</div><div style="margin-top:6px;white-space:pre-line">'+linkify(esc(sc.announcement))+'</div></div>';
     h+=shopBanner(fam);
+    h+=buddyCard(fam);
     if(!fam.students.length)h+='<div class="card"><p class="muted">No active students on your account right now.</p></div>';
     fam.students.forEach(function(s){h+=kidCard(s,fam);});
     h+=balanceCard(fam);
@@ -480,6 +489,42 @@ function shopCovered(fam,it){return it.deal&&it.deal.qty>1?Math.floor(shopQty(fa
 function shopCatInfo(fam){var out=[];(fam.shop.discounts||[]).forEach(function(d){var q=0,sub=0;(fam.shop.items||[]).forEach(function(it){if(it.cat!==d.cat)return;var n=shopQty(fam,it.id);q+=n;sub+=it.price*(n-shopCovered(fam,it));});out.push({d:d,q:q,save:q>=d.min?Math.round(sub*d.pct)/100:0});});return out;}
 function shopTotal(fam){return shopCart().reduce(function(a,l){var it=shopItem(fam,l.itemId);return a+(it?it.price*l.qty:0);},0)-shopDeals(fam).reduce(function(a,d){return a+d.save;},0);}
 function shopCount(){return shopCart().reduce(function(a,l){return a+l.qty;},0);}
+// ── Bring-a-Buddy: shown only while Sensei has the buddy class switched on ──
+function buddyCard(fam){
+  var b=fam.buddy;if(!b||!b.ref)return '';
+  var kids=fam.students.map(function(s){return s.first;});
+  var who=kids.length?kids.join(' & '):'Your student';
+  var url=location.origin+'/buddy?ref='+encodeURIComponent(b.ref);
+  var when=b.date?fmt(b.date,{weekday:'long',month:'long',day:'numeric'}):'';
+  window._buddy={url:url,title:b.title,text:who+' would love for your child to try a free class with them at Noble\u2019s Martial Arts'+(when?' on '+when:'')+'! Sign up here: '};
+  var h='<section class="card buddy-card" id="buddy">';
+  if(b.preview)h+='<span class="pill a" style="margin-bottom:8px">Preview · only families Sensei picked can see this</span>';
+  h+='<h2 style="margin-top:4px">'+esc(b.title)+'</h2>';
+  h+='<p class="small">Invite a friend to train with '+esc(who)+'. It\u2019s free, and no experience is needed.</p>';
+  h+='<div class="buddy-meta">'+(when?'<div><span>📅</span><span><b>'+esc(when)+'</b>'+(b.time?' · '+esc(b.time):'')+'</span></div>':'')+
+     (b.place?'<div><span>📍</span><span>'+esc(b.place)+'</span></div>':'')+'</div>';
+  if(b.reward)h+='<span class="buddy-reward">⭐ '+esc(b.reward)+'</span>';
+  if(b.note)h+='<p class="small muted" style="margin-top:10px;white-space:pre-line">'+esc(b.note)+'</p>';
+  h+='<div class="buddy-actions">'+
+     '<button class="btn wide" onclick="buddyShare()">Share the invite</button>'+
+     '<a class="btn sec" style="text-decoration:none" href="sms:?&body='+encodeURIComponent(window._buddy.text+url)+'">💬 Text</a>'+
+     '<a class="btn sec" style="text-decoration:none" href="mailto:?subject='+encodeURIComponent('Come try karate with '+who+'!')+'&body='+encodeURIComponent(window._buddy.text+url)+'">✉️ Email</a>'+
+     '<button class="btn sec wide" onclick="buddyCopy(this)">🔗 Copy invite link</button></div>';
+  h+='<p class="small muted" style="margin-top:10px">Your friend fills out a short form and Sensei Brandon gets in touch. Your contact details aren\u2019t shared.</p>';
+  return h+'</section>';
+}
+function buddyShare(){
+  var b=window._buddy;if(!b)return;
+  if(state.preview){alert('Preview — sharing is off here.');return;}
+  if(navigator.share){navigator.share({title:b.title,text:b.text,url:b.url}).catch(function(){});}
+  else buddyCopy();
+}
+function buddyCopy(btn){
+  var b=window._buddy;if(!b)return;
+  var done=function(){if(btn){var t=btn.textContent;btn.textContent='✓ Link copied';setTimeout(function(){btn.textContent=t;},1800);}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(b.text+b.url).then(done,function(){prompt('Copy this link:',b.url);});
+  else prompt('Copy this link:',b.url);
+}
 function shopBanner(fam){
   var sh=fam.shop;if(!sh)return '';
   var mine=fam.shopOrders||[];

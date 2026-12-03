@@ -89,6 +89,11 @@
 # --- Family portal ---
 # The page lives here; its API runs on the CRM site (where the family data is).
 [[redirects]]
+  from = "/buddy"
+  to = "/buddy.html"
+  status = 200
+
+[[redirects]]
   from = "/family"
   to = "/family.html"
   status = 200
