@@ -551,19 +551,22 @@ function bdayBanner(fam){
 function shopBanner(fam){
   var sh=fam.shop;if(!sh)return '';
   var mine=fam.shopOrders||[];
-  var h='<section class="card festive-card" id="shop">';
+  var yr=!sh.deadline; // the year-round Gear Shop has no deadline
+  var h='<section class="card'+(yr?'':' festive-card')+'" id="shop">';
   if(sh.preview)h+='<span class="pill a" style="margin-bottom:8px">Preview · only families Sensei picked can see this</span>';
-  h+='<h2 style="margin-top:4px">🎁 '+esc(sh.title)+'</h2>';
-  if(sh.closed)h+='<p class="small muted">Holiday orders closed on '+fmtLong(sh.deadline)+'. Questions about an order? Message Sensei Brandon.</p>';
+  h+='<h2 style="margin-top:4px">'+(yr?'🥋 ':'🎁 ')+esc(sh.title)+'</h2>';
+  if(yr&&!sh.closed)h+='<p class="small">'+esc(sh.intro||'')+'</p><p class="small" style="margin-top:8px">Pick up '+esc(sh.pickup||'at class')+'.</p><button class="btn" style="margin-top:12px" onclick="openShop(\''+esc(fam.familyId)+'\')">Open the Gear Shop</button>';
+  else if(sh.closed)h+='<p class="small muted">Holiday orders closed on '+fmtLong(sh.deadline)+'. Questions about an order? Message Sensei Brandon.</p>';
   else h+='<p class="small">'+esc(sh.intro||'')+'</p><p class="small" style="margin-top:8px"><b>Order by '+fmt(sh.deadline,{weekday:'short',month:'short',day:'numeric'})+'</b> · pick up '+esc(sh.pickup||'at class')+'</p><button class="btn" style="margin-top:12px" onclick="openShop(\''+esc(fam.familyId)+'\')">Open the Holiday Shop</button>';
   if(mine.length){
     h+='<div style="margin-top:12px">';
     mine.forEach(function(o){
       var n=o.lines.reduce(function(a,l){return a+(l.deal?0:l.qty);},0);
-      h+='<div class="money" style="align-items:flex-start"><span>Order for '+esc(o.studentName)+(o.changed?' <span class="pill" style="font-size:.7rem">Updated</span>':'')+(o.surprise?' 🎁':'')+' <span class="muted small">· '+new Date(o.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+n+' item'+(n!==1?'s':'')+'</span>';
-      if(!sh.closed)h+='<span style="display:flex;gap:16px;margin-top:4px"><button type="button" class="small" style="background:none;border:none;color:var(--bright);font-weight:700;padding:4px 0;cursor:pointer" onclick="shopChange(\''+esc(fam.familyId)+'\','+(+o.id)+')">Change order</button><button type="button" class="small" style="background:none;border:none;color:var(--muted);font-weight:700;padding:4px 0;cursor:pointer" onclick="shopCancel('+(+o.id)+')">Cancel order</button></span>';
+      var can=o.canChange===undefined?!sh.closed:o.canChange;
+      h+='<div class="money" style="align-items:flex-start"><span>'+(o.title&&o.title!==sh.title?esc(o.title)+' · ':'')+'Order for '+esc(o.studentName)+(o.changed?' <span class="pill" style="font-size:.7rem">Updated</span>':'')+(o.surprise?' 🎁':'')+' <span class="muted small">· '+new Date(o.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+n+' item'+(n!==1?'s':'')+'</span>';
+      if(can)h+='<span style="display:flex;gap:16px;margin-top:4px"><button type="button" class="small" style="background:none;border:none;color:var(--bright);font-weight:700;padding:4px 0;cursor:pointer" onclick="shopChange(\''+esc(fam.familyId)+'\','+(+o.id)+')">Change order</button><button type="button" class="small" style="background:none;border:none;color:var(--muted);font-weight:700;padding:4px 0;cursor:pointer" onclick="shopCancel('+(+o.id)+')">Cancel order</button></span>';
       h+='</span><b>'+money(o.total)+'</b></div>';});
-    h+='<div class="small muted">'+(sh.closed?'':'You can change or cancel until '+fmt(sh.deadline,{weekday:'short',month:'short',day:'numeric'})+'. ')+'Orders show in your balance once Sensei Brandon logs them.</div></div>';
+    h+='<div class="small muted">'+(sh.closed?'':yr?'You can change or cancel for 24 hours after ordering. ':'You can change or cancel until '+fmt(sh.deadline,{weekday:'short',month:'short',day:'numeric'})+'. ')+'Orders show in your balance once Sensei Brandon logs them.</div></div>';
   }
   return h+'</section>';
 }
@@ -574,7 +577,7 @@ function openShop(fid){
   cart=cart.filter(function(l){return shopItem(fam,l.itemId);});
   var only=fam.students.length===1?String(fam.students[0].id):'';cart.forEach(function(l){if(!l.studentId&&only)l.studentId=only;});
   state.shop={fid:fam.familyId,key:key,cat:'all',cart:cart,pick:null,sel:{},lastFor:only,note:'',surprise:false,gift:{}};
-  document.body.classList.add('festive');renderShop();window.scrollTo(0,0);
+  if(fam.shop.deadline)document.body.classList.add('festive');renderShop();window.scrollTo(0,0);
 }
 // Open the shop from a #shop link (Parent Hub) once the portal has loaded.
 function shopDeepLink(){
@@ -595,7 +598,7 @@ function shopChange(fid,oid){
   });
   var only=fam.students.length===1?String(fam.students[0].id):'';
   state.shop={fid:fam.familyId,key:shopKey(fam)+'_edit',cat:'all',cart:cart,pick:null,sel:{},lastFor:only,note:o.note||'',surprise:!!o.surprise,gift:gift,replaces:+o.id,replacesAt:o.at,replacesTotal:o.total,gone:gone};
-  document.body.classList.add('festive');shopSave();shopReview();
+  if(fam.shop.deadline)document.body.classList.add('festive');shopSave();shopReview();
 }
 function shopEditBanner(){
   var st=state.shop;if(!st||!st.replaces)return '';
@@ -603,7 +606,7 @@ function shopEditBanner(){
 }
 function shopCancel(oid){
   if(previewBlock())return;
-  if(!confirm('Cancel this holiday order? This can\u2019t be undone, but you can place a new order before the deadline.'))return;
+  if(!confirm('Cancel this order? This can\u2019t be undone, but you can always place a new one.'))return;
   api('cancel-shop',{orderId:oid}).then(function(j){
     if(j._status===401)return signOut();
     if(!j.ok){alert(j.message||j.error||'Couldn\u2019t cancel. Please message Sensei Brandon.');return;}
@@ -614,7 +617,7 @@ function shopFam(){return famById(state.shop.fid);}
 function renderShop(){
   var fam=shopFam(),sh=fam.shop,st=state.shop;
   var h='<div style="padding-top:14px"><button class="ghost" onclick="closeShop()">← Back to portal</button></div>';
-  h+='<section class="card shop-hero"><h2>🎁 '+esc(sh.title)+'</h2><p class="small"><b>Order by '+fmtLong(sh.deadline)+'</b> · pick up '+esc(sh.pickup||'at class')+'.</p>'+(sh.sizingNote?'<p class="small muted" style="margin-top:6px">'+esc(sh.sizingNote)+'</p>':'')+(sh.freeGift?'<div class="note" style="margin-top:10px">👕 <b>'+esc(sh.freeGift.label)+'</b> — '+esc(sh.freeGift.note||'')+'</div>':'')+(sh.surpriseNote?'<div class="note" style="margin-top:8px">🎁 '+esc(sh.surpriseNote)+'</div>':'')+shopDealsHTML(fam)+shopEditBanner()+'</section>';
+  h+='<section class="card shop-hero"><h2>'+(sh.deadline?'🎁 ':'🥋 ')+esc(sh.title)+'</h2><p class="small">'+(sh.deadline?'<b>Order by '+fmtLong(sh.deadline)+'</b> · pick up ':'Pick up ')+esc(sh.pickup||'at class')+'.</p>'+(sh.sizingNote?'<p class="small muted" style="margin-top:6px">'+esc(sh.sizingNote)+'</p>':'')+(sh.freeGift?'<div class="note" style="margin-top:10px">👕 <b>'+esc(sh.freeGift.label)+'</b> — '+esc(sh.freeGift.note||'')+'</div>':'')+(sh.surpriseNote?'<div class="note" style="margin-top:8px">🎁 '+esc(sh.surpriseNote)+'</div>':'')+shopDealsHTML(fam)+shopEditBanner()+'</section>';
   h+='<div class="chips" role="tablist" aria-label="Categories" style="margin:4px 0 6px">'+[{id:'all',label:'All',icon:''}].concat(sh.cats||[]).map(function(c){return '<button type="button" role="tab" aria-selected="'+(st.cat===c.id)+'" class="'+(st.cat===c.id?'on':'')+'" onclick="shopCat(\''+c.id+'\')">'+(c.icon?c.icon+' ':'')+esc(c.label)+'</button>';}).join('')+'</div>';
   (sh.cats||[]).forEach(function(c){
     if(st.cat!=='all'&&st.cat!==c.id)return;
@@ -677,7 +680,7 @@ function shopDealsHTML(fam){
   if(!top.length){top=d.slice(0,2);rest=d.slice(2);}
   var row=function(x){return '<button type="button" class="dealrow" onclick="shopJump(\''+esc(x.cat||'all')+'\',\''+esc(x.id||'')+'\')"><span>'+x.icon+'</span><span><b>'+esc(x.name)+'</b> — '+esc(x.txt)+'</span><span aria-hidden="true">›</span></button>';};
   var foot='<p class="small" style="margin-top:8px;opacity:.85">Deals apply automatically at checkout. They don’t stack: items in a 2-for deal or pack count toward the 10% apparel discount but aren’t discounted twice.</p>';
-  return '<div class="deals" style="margin-top:12px"><div style="font-weight:700">🏷️ Top holiday deals</div>'+top.map(row).join('')+
+  return '<div class="deals" style="margin-top:12px"><div style="font-weight:700">🏷️ '+(fam.shop.deadline?'Top holiday deals':'Deals')+'</div>'+top.map(row).join('')+
     (rest.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">See '+rest.length+' more deal'+(rest.length!==1?'s':'')+'</summary>'+rest.map(row).join('')+foot+'</details>':foot)+'</div>';
 }
 function shopJump(cat,id){state.shop.cat=cat||'all';state.shop.pick=null;renderShop();var el=id&&$('si-'+id);if(el)el.scrollIntoView({block:'center'});else{var t=document.querySelector('h3.disp');if(t)t.scrollIntoView({block:'start'});}}
@@ -712,11 +715,11 @@ function shopReview(){
   h+='<div class="money" style="font-size:1.05rem"><b>Total</b><b>'+money(shopTotal(fam))+'</b></div></section>';
   h+=shopGiftHTML(fam);
   h+='<section class="card">'+
-    '<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;cursor:pointer"><input type="checkbox" style="width:22px;height:22px;margin-top:2px;flex:0 0 auto"'+(st.surprise?' checked':'')+' onchange="state.shop.surprise=this.checked"><span><b>🎁 Keep it a surprise</b><span class="small muted" style="display:block">Sensei will bag your order and hand it to a grown-up at pickup — not to your student.</span></span></label>'+
+    (sh.surpriseNote?'<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;cursor:pointer"><input type="checkbox" style="width:22px;height:22px;margin-top:2px;flex:0 0 auto"'+(st.surprise?' checked':'')+' onchange="state.shop.surprise=this.checked"><span><b>🎁 Keep it a surprise</b><span class="small muted" style="display:block">Sensei will bag your order and hand it to a grown-up at pickup — not to your student.</span></span></label>':'')+
     '<label class="f" style="margin-top:0" for="sn">Note for Sensei Brandon <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="sn" maxlength="500" style="min-height:64px" placeholder="Sizing questions or anything else" oninput="state.shop.note=this.value">'+esc(st.note)+'</textarea>'+
     '<div class="note" style="margin-top:14px"><b>How payment works:</b> after you place your order, pay with Venmo, Zelle or PayPal. You’ll get the details on the next screen and by email.</div>'+
     '<div id="f-err"></div><button class="btn" id="f-btn" style="margin-top:14px" onclick="submitShop()"'+(st.cart.length&&!sh.closed?'':' disabled')+'>'+(sh.closed?'Orders are closed':(st.replaces?'Update order · ':'Place order · ')+money(shopTotal(fam)))+'</button>'+
-    '<p class="small muted center" style="margin-top:8px">Orders close '+fmtLong(sh.deadline)+'.</p></section>';
+    '<p class="small muted center" style="margin-top:8px">'+(sh.deadline?'Orders close '+fmtLong(sh.deadline)+'.':'You can change or cancel for 24 hours after ordering.')+'</p></section>';
   $('app').innerHTML=h;window.scrollTo(0,0);
 }
 function shopGiftHTML(fam){
@@ -756,7 +759,7 @@ function submitShop(){
     var ids=[];(j.lines||[]).forEach(function(l){if(l.studentId&&ids.indexOf(String(l.studentId))<0)ids.push(String(l.studentId));});
     var ks=fam.students.filter(function(x){return ids.indexOf(String(x.id))>=0;});
     var who=ks.length?ks.map(function(k){return k.first;}).join(' & ')+' '+(ks[0].last||''):'';var pay=(fam.school||{}).pay||{};var amt=(+j.total).toFixed(2);
-    var memo=('NMA Holiday order - '+who.trim()).slice(0,140);
+    var memo=('NMA '+(fam.shop.deadline?'Holiday':'Gear')+' order - '+who.trim()).slice(0,140);
     var h='<section class="card center" style="margin-top:24px"><div style="font-size:2.4rem">🎉</div><h2>'+(st.replaces?'Order updated!':'Order placed!')+'</h2><p class="small">Thanks! '+(st.replaces?'Your earlier order was replaced. ':'')+'A confirmation is on its way to your email. Pick up '+esc(fam.shop.pickup||'at class')+'.'+(st.surprise?' 🎁 We’ll keep it a surprise and hand it to a grown-up.':'')+'</p></section>';
     h+='<section class="card"><h2>Pay '+money(j.total)+'</h2>';
     if(st.replaces)h+='<p class="small muted" style="margin-top:0">Already paid for your earlier order? Sensei Brandon will apply it — you only owe the difference (or get the extra back).</p>';
