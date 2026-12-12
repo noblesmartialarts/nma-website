@@ -35,6 +35,52 @@
   status = 301
 
 [[redirects]]
+  from = "/little-dragons"
+  to = "/classes"
+  status = 301
+
+[[redirects]]
+  from = "/karate-kids-1"
+  to = "/classes"
+  status = 301
+
+[[redirects]]
+  from = "/black-belt-club-2"
+  to = "/classes"
+  status = 301
+
+[[redirects]]
+  from = "/curriculum-3"
+  to = "/classes"
+  status = 301
+
+[[redirects]]
+  from = "/about-the-instructor"
+  to = "/family-tree"
+  status = 301
+
+[[redirects]]
+  from = "/ordering-page"
+  to = "/gear"
+  status = 301
+
+[[redirects]]
+  from = "/challenge-of-the-month"
+  to = "/parent-hub"
+  status = 301
+
+[[redirects]]
+  from = "/useful-files"
+  to = "/parent-hub"
+  status = 301
+
+[[redirects]]
+  from = "/facebook.com/*"
+  to = "https://www.facebook.com/NoblesMA"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/submit-a-review"
   to = "/"
   status = 301
